@@ -43,7 +43,12 @@ const handleSearch = async () => {
   
   // 重新搜索时清空当前结果
   searchResults.value = [];
-  isSearching.value = true;
+  // 先设置为false，再设置为true，确保触发watch监听
+  isSearching.value = false;
+  // 使用nextTick确保状态更新后再触发搜索
+  setTimeout(() => {
+    isSearching.value = true;
+  }, 0);
 };
 
 const handleSearchCompleted = (results) => {

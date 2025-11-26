@@ -1,79 +1,113 @@
 <template>
   <div class="news-list-container">
-    <h2>{{ displayTitle }}</h2>
-    <div v-if="loading || isSearching" class="loading-container">
-      <div class="loading-spinner"></div>
-      <p>{{ isSearching ? `正在搜索"${searchKeyword}"的新闻...` : '加载新闻中...' }}</p>
-    </div>
-    <div v-else-if="error" class="error-message">
-      <p>{{ error }}</p>
-    </div>
-    <div v-else class="news-grid">
-      <div
-        v-for="news in displayNews"
-        :key="news.id"
-        class="news-card"
-        @click="viewNews(news)"
-      >
-        <div v-if="news.image" class="news-card-image">
-          <img :src="news.image" :alt="news.title" />
+    <!-- 侧边栏 -->
+    <aside class="news-sidebar">
+      <div class="sidebar-section">
+        <h3>新闻统计</h3>
+        <div class="stats-item">
+          <span class="stats-label">已加载新闻：</span>
+          <span class="stats-value">{{ displayNews.length }}</span>
         </div>
-        <div class="news-card-content" :class="{ 'no-image': !news.image }">
-          <div class="news-meta">
-            <!-- 仅显示动态提取的关键词 -->
-            <div class="news-keywords">
-              <span 
-                v-for="(keyword, index) in news.extractedKeywords" 
-                :key="'extracted-' + index" 
-                class="news-category extracted-keyword"
-              >
-                {{ keyword }}
-              </span>
-              <!-- 显示关键词加载状态 -->
-              <span v-if="!news.keywordsLoaded" class="loading-keywords">
-                <span class="loading-dots"></span>
-              </span>
-            </div>
-            <!-- 日期单独一行加粗显示 -->
-            <div class="news-date-container">
-              <strong class="news-date">{{ formatDate(news.date, true) }}</strong>
-            </div>
-          </div>
-          <!-- AI-generated Top Elements -->
-          <div v-if="news.topElements && news.topElements.length > 0" class="news-top-elements">
-            <div class="top-elements-label">核心要点：</div>
-            <div class="top-elements-content">
-              <ul>
-                <li v-for="(element, index) in news.topElements" :key="index" v-if="element">
-                  {{ element }}
-                </li>
-              </ul>
-            </div>
-          </div>
-          <h3 class="news-card-title">{{ news.title }}</h3>
-          <p class="news-card-excerpt">{{ news.content.substring(0, 100) }}...</p>
-          <div class="news-author">{{ news.author }}</div>
+        <div class="stats-item">
+          <span class="stats-label">总新闻数：</span>
+          <span class="stats-value">{{ totalNews > 0 ? totalNews : '未知' }}</span>
+        </div>
+        <div class="stats-item">
+          <span class="stats-label">当前页码：</span>
+          <span class="stats-value">{{ currentPage }}</span>
+        </div>
+        <div class="stats-item">
+          <span class="stats-label">每页数量：</span>
+          <span class="stats-value">{{ pageSize }}</span>
         </div>
       </div>
-      <div v-if="displayNews.length === 0" class="no-results">
-        <p>没有找到相关新闻</p>
+      <div class="sidebar-section">
+        <h3>操作指南</h3>
+        <ul class="guide-list">
+          <li>点击新闻卡片查看详情</li>
+          <li>点击"展示更多"加载下一页</li>
+          <li>搜索关键词获取相关新闻</li>
+        </ul>
       </div>
-    </div>
-    <div v-if="!loading && !error && displayNews.length > 0" class="load-more-container">
-      <button 
-        class="load-more-button" 
-        @click="loadMoreNews" 
-        :disabled="isLoadingMore"
-      >
-        <span v-if="isLoadingMore" class="loading-spinner small"></span>
-        {{ isLoadingMore ? '加载中...' : '展示更多' }}
-      </button>
-    </div>
+    </aside>
+    
+    <!-- 主内容区 -->
+    <main class="news-main-content">
+      <h2>{{ displayTitle }}</h2>
+      <div v-if="loading || isSearching" class="loading-container">
+        <div class="loading-spinner"></div>
+        <p>{{ isSearching ? `正在搜索"${searchKeyword}"的新闻...` : '加载新闻中...' }}</p>
+      </div>
+      <div v-else-if="error" class="error-message">
+        <p>{{ error }}</p>
+      </div>
+      <div v-else class="news-grid">
+        <div
+          v-for="news in displayNews"
+          :key="news.id"
+          class="news-card"
+          @click="viewNews(news)"
+        >
+          <div v-if="news.image" class="news-card-image">
+            <img :src="news.image" :alt="news.title" />
+          </div>
+          <div class="news-card-content" :class="{ 'no-image': !news.image }">
+            <div class="news-meta">
+              <!-- 仅显示动态提取的关键词 -->
+              <div class="news-keywords">
+                <span 
+                  v-for="(keyword, index) in news.extractedKeywords" 
+                  :key="'extracted-' + index" 
+                  class="news-category extracted-keyword"
+                >
+                  {{ keyword }}
+                </span>
+                <!-- 显示关键词加载状态 -->
+                <span v-if="!news.keywordsLoaded" class="loading-keywords">
+                  <span class="loading-dots"></span>
+                </span>
+              </div>
+              <!-- 日期单独一行加粗显示 -->
+              <div class="news-date-container">
+                <strong class="news-date">{{ formatDate(news.date, true) }}</strong>
+              </div>
+            </div>
+            <!-- AI-generated Top Elements -->
+            <div v-if="news.topElements && news.topElements.length > 0" class="news-top-elements">
+              <div class="top-elements-label">核心要点：</div>
+              <div class="top-elements-content">
+                <ul>
+                  <li v-for="(element, index) in news.topElements" :key="index" v-if="element">
+                    {{ element }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <h3 class="news-card-title">{{ news.title }}</h3>
+            <p class="news-card-excerpt">{{ news.content.substring(0, 100) }}...</p>
+            <div class="news-author">{{ news.author }}</div>
+          </div>
+        </div>
+        <div v-if="displayNews.length === 0" class="no-results">
+          <p>没有找到相关新闻</p>
+        </div>
+      </div>
+      <div v-if="!loading && !error && displayNews.length > 0" class="load-more-container">
+        <button 
+          class="load-more-button" 
+          @click="loadMoreNews" 
+          :disabled="isLoadingMore"
+        >
+          <span v-if="isLoadingMore" class="loading-spinner small"></span>
+          {{ isLoadingMore ? '加载中...' : '展示更多' }}
+        </button>
+      </div>
+    </main>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 
 // 接收父组件传递的props
 const props = defineProps({
@@ -100,15 +134,21 @@ const error = ref(null);
 const newsTitle = ref('AI大模型新闻');
 const isLoadingMore = ref(false);
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(15);
 const totalNews = ref(0);
+// 关键词检测定时器
+const keywordCheckInterval = ref(null);
+// 检测间隔（毫秒），可配置
+const CHECK_INTERVAL = 3000; // 3秒
 const displayTitle = computed(() => {
   return props.searchKeyword ? `${props.searchKeyword} 新闻搜索结果` : newsTitle.value;
 });
 
 // 计算要显示的新闻数据
 const displayNews = computed(() => {
-  return props.isSearching ? [] : (props.searchResults.length > 0 ? props.searchResults : newsList.value);
+  // 当有搜索结果时，始终显示搜索结果，无论是否正在搜索
+  // 这样在搜索过程中可以显示之前的结果，搜索完成后显示新结果
+  return props.searchResults.length > 0 ? props.searchResults : (props.isSearching ? [] : newsList.value);
 });
 
 // 计算是否还有更多新闻可以加载
@@ -183,6 +223,9 @@ const searchNews = async (keyword) => {
     
     // 触发搜索完成事件，将结果传递给父组件
     emit('search-completed', formattedNews);
+    
+    // 启动关键词检测
+    startKeywordCheck();
   } catch (err) {
     error.value = err.message;
     console.error('Error searching news:', err);
@@ -207,7 +250,7 @@ const loadMoreNews = async () => {
     
     if (props.searchKeyword) {
       // 如果是搜索结果，请求更多搜索结果
-      response = await fetch(`http://localhost:3002/api/news/search?keyword=${encodeURIComponent(props.searchKeyword)}&count=10&page=${nextPage}`);
+      response = await fetch(`http://localhost:3002/api/news/search?keyword=${encodeURIComponent(props.searchKeyword)}&count=15&page=${nextPage}`);
       if (!response.ok) {
         throw new Error('Failed to load more search results');
       }
@@ -238,7 +281,7 @@ const loadMoreNews = async () => {
       currentPage.value = nextPage;
     } else {
       // 如果是初始新闻，请求更多新闻
-      response = await fetch(`http://localhost:3002/api/news?count=10&page=${nextPage}`);
+      response = await fetch(`http://localhost:3002/api/news?count=15&page=${nextPage}`);
       if (!response.ok) {
         throw new Error('Failed to load more news');
       }
@@ -312,6 +355,46 @@ const extractNewsKeywords = async (newsId, newsContent) => {
     }
   } catch (error) {
     console.error(`Error extracting keywords for news ${newsId}:`, error);
+    // 出错时也标记为已加载，避免一直显示加载状态
+    const newsIndex = newsList.value.findIndex(news => news.id === newsId);
+    if (newsIndex !== -1) {
+      newsList.value[newsIndex].keywordsLoaded = true;
+    }
+  }
+};
+
+// 检查所有关键词是否已加载完成
+const checkAllKeywordsLoaded = () => {
+  // 检查所有新闻的关键词是否已加载完成
+  const allLoaded = displayNews.value.every(news => news.keywordsLoaded);
+  
+  if (allLoaded) {
+    // 所有关键词已加载完成，停止检测
+    stopKeywordCheck();
+    console.log('所有关键词已生成完成，刷新页面...');
+    // 使用location.reload()刷新页面，确保所有数据都已更新
+    // 为了避免页面闪烁，我们可以使用window.location.reload()，但会导致页面刷新
+    // 或者，我们可以考虑使用更平滑的刷新方式，比如重新获取新闻数据
+    // 这里我们选择重新获取新闻数据，这样可以避免页面闪烁
+    fetchNews();
+  }
+};
+
+// 开始关键词检测
+const startKeywordCheck = () => {
+  // 先停止现有的检测
+  stopKeywordCheck();
+  // 启动新的检测定时器
+  keywordCheckInterval.value = setInterval(checkAllKeywordsLoaded, CHECK_INTERVAL);
+  console.log(`关键词检测已启动，每隔${CHECK_INTERVAL/1000}秒检查一次`);
+};
+
+// 停止关键词检测
+const stopKeywordCheck = () => {
+  if (keywordCheckInterval.value) {
+    clearInterval(keywordCheckInterval.value);
+    keywordCheckInterval.value = null;
+    console.log('关键词检测已停止');
   }
 };
 
@@ -319,7 +402,7 @@ const extractNewsKeywords = async (newsId, newsContent) => {
 const fetchNews = async () => {
   try {
     console.log('Frontend: Starting to fetch news from backend API');
-    const response = await fetch('http://localhost:3002/api/news?count=10&page=1');
+    const response = await fetch('http://localhost:3002/api/news?count=15&page=1');
     
     console.log('Frontend: Backend API response status:', response.status);
     
@@ -415,16 +498,35 @@ watch(() => props.isSearching, (newVal) => {
   }
 });
 
-// 监听搜索关键词变化，重置分页状态
+// 监听搜索关键词变化，当关键词变化且isSearching为true时，重新调用搜索API
 watch(() => props.searchKeyword, (newVal, oldVal) => {
   if (newVal !== oldVal) {
     // 搜索关键词变化时，重置当前页码
     currentPage.value = 1;
+    // 如果当前正在搜索，立即重新调用搜索API
+    if (props.isSearching) {
+      searchNews(newVal);
+    }
   }
 });
 
+// 监听搜索结果变化
+watch(() => props.searchResults, (newResults) => {
+  if (newResults.length > 0) {
+    // 搜索结果变化，启动关键词检测
+    startKeywordCheck();
+  }
+}, { deep: true });
+
 onMounted(() => {
   fetchNews();
+  // 启动关键词检测
+  startKeywordCheck();
+});
+
+// 组件销毁时停止检测
+onUnmounted(() => {
+  stopKeywordCheck();
 });
 </script>
 
@@ -575,6 +677,101 @@ onMounted(() => {
   margin: 0 auto;
   padding: var(--space-8);
   font-family: inherit;
+  display: flex;
+  gap: var(--space-6);
+}
+
+/* 侧边栏样式 */
+.news-sidebar {
+  width: 250px;
+  background: var(--bg-primary);
+  border-radius: var(--border-radius-xl);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-md);
+  height: fit-content;
+  position: sticky;
+  top: var(--space-8);
+}
+
+/* 主内容区样式 */
+.news-main-content {
+  flex: 1;
+}
+
+.sidebar-section {
+  margin-bottom: var(--space-6);
+}
+
+.sidebar-section h3 {
+  font-size: var(--text-lg);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.stats-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--bg-secondary);
+}
+
+.stats-item:last-child {
+  border-bottom: none;
+}
+
+.stats-label {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  font-weight: var(--font-medium);
+}
+
+.stats-value {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  font-weight: var(--font-bold);
+  background: var(--bg-secondary);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--border-radius-full);
+}
+
+.guide-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.guide-list li {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  padding: var(--space-2) 0;
+  position: relative;
+  padding-left: var(--space-6);
+  line-height: var(--line-height-relaxed);
+}
+
+.guide-list li::before {
+  content: '•';
+  color: var(--primary-color);
+  font-weight: bold;
+  position: absolute;
+  left: 0;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .news-list-container {
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+  
+  .news-sidebar {
+    width: 100%;
+    position: static;
+  }
 }
 
 /* News Title */
@@ -622,6 +819,7 @@ onMounted(() => {
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: var(--space-6);
   margin-bottom: var(--space-8);
+  transition: all var(--transition-normal);
 }
 
 /* News Card */
@@ -639,6 +837,151 @@ onMounted(() => {
   flex-direction: column;
   animation: slideUp 0.6s ease-out both;
   opacity: 0;
+}
+
+/* News Card Content */
+.news-card-content {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+/* News Card Content without image */
+.news-card-content.no-image {
+  padding-top: var(--space-6);
+}
+
+/* News Meta */
+.news-meta {
+  margin-bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* News Keywords */
+.news-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* News Category/Keyword Tag */
+.news-category {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  border-radius: var(--border-radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  transition: all var(--transition-normal);
+  border: 1px solid var(--border-color);
+}
+
+/* Extracted Keyword Tag */
+.news-category.extracted-keyword {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+/* News Category Hover Effect */
+.news-category:hover {
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* News Date Container */
+.news-date-container {
+  margin-top: var(--space-2);
+}
+
+/* News Date */
+.news-date {
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+}
+
+/* News Card Title */
+.news-card-title {
+  font-size: var(--text-xl);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
+  margin: var(--space-4) 0;
+  line-height: var(--line-height-tight);
+  transition: color var(--transition-normal);
+}
+
+/* News Card Excerpt */
+.news-card-excerpt {
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  line-height: var(--line-height-relaxed);
+  margin-bottom: var(--space-5);
+  flex-grow: 1;
+}
+
+/* News Author */
+.news-author {
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+}
+
+/* Loading Keywords */
+.loading-keywords {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  background-color: var(--bg-secondary);
+  border-radius: var(--border-radius-full);
+  border: 1px solid var(--border-color);
+}
+
+/* Load More Container */
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-8) 0;
+}
+
+/* Load More Button */
+.load-more-button {
+  padding: var(--space-3) var(--space-8);
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: var(--border-radius-full);
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-md);
+}
+
+/* News Card Image */
+.news-card-image {
+  width: 100%;
+  height: 200px;
+  overflow: hidden;
+  background-color: var(--bg-secondary);
+}
+
+/* News Card Image */
+.news-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--transition-slow);
 }
 
 /* Add staggered animation delays for news cards */
@@ -733,15 +1076,50 @@ onMounted(() => {
   margin: 0;
 }
 
+/* Core Elements Responsive */
+.news-top-elements {
+  margin: var(--space-4) 0;
+  padding: var(--space-5);
+}
+
+.top-elements-content ul {
+  padding-left: var(--space-6);
+}
+
 /* Responsive adjustments */
-@media (max-width: 768px) {
+@media (min-width: 1200px) {
+  .news-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-7);
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1199px) {
+  .news-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  .news-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-5);
+  }
+  
+  .news-card-content {
+    padding: var(--space-5);
+  }
+}
+
+@media (max-width: 767px) {
   .news-list-container {
-    padding: var(--space-4);
+    padding: var(--space-5);
   }
   
   .news-list-container h2 {
     font-size: var(--text-2xl);
     margin-bottom: var(--space-4);
+    text-align: center;
   }
   
   .news-grid {
@@ -768,6 +1146,36 @@ onMounted(() => {
   .news-card-title {
     font-size: var(--text-lg);
   }
+  
+  /* Core Elements Mobile */
+  .news-top-elements {
+    margin: var(--space-3) 0;
+    padding: var(--space-4);
+  }
+  
+  .top-elements-label {
+    font-size: var(--text-base);
+    margin-bottom: var(--space-2);
+  }
+  
+  .top-elements-content ul {
+    padding-left: var(--space-5);
+  }
+  
+  .top-elements-content li {
+    font-size: var(--text-sm);
+    margin: var(--space-1) 0;
+  }
+  
+  /* Keywords Mobile */
+  .news-keywords {
+    gap: var(--space-1);
+  }
+  
+  .news-category {
+    padding: 0.25rem 0.625rem;
+    font-size: var(--text-xs);
+  }
 }
 
 @media (max-width: 480px) {
@@ -779,8 +1187,63 @@ onMounted(() => {
     gap: var(--space-3);
   }
   
+  .news-card-image {
+    height: 150px;
+  }
+  
+  .news-card-title {
+    font-size: var(--text-base);
+  }
+  
+  .news-card-excerpt {
+    font-size: var(--text-sm);
+  }
+  
   .load-more-button {
     padding: var(--space-3) var(--space-6);
+    font-size: var(--text-sm);
+    width: 100%;
+    border-radius: var(--border-radius-xl);
+  }
+}
+
+@media (max-width: 360px) {
+  .news-list-container {
+    padding: var(--space-2);
+  }
+  
+  .news-card-content {
+    padding: var(--space-3);
+  }
+  
+  .news-card-image {
+    height: 120px;
+  }
+  
+  .news-card-title {
+    font-size: var(--text-sm);
+    line-height: var(--line-height-snug);
+  }
+  
+  .news-card-excerpt {
+    font-size: var(--text-xs);
+    line-height: var(--line-height-relaxed);
+  }
+  
+  .load-more-button {
+    padding: var(--space-2) var(--space-5);
+    font-size: var(--text-xs);
+  }
+  
+  /* Loading Container Mobile */
+  .loading-container,
+  .error-message,
+  .no-results {
+    padding: var(--space-4);
+    margin: var(--space-3) 0;
+  }
+  
+  .loading-container p {
     font-size: var(--text-sm);
   }
 }

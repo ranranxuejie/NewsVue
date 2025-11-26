@@ -78,7 +78,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 
 // 新闻数据
 const currentNews = ref({});
@@ -91,6 +91,10 @@ const hasSummary = ref(false);
 // 提取的关键词
 const extractedKeywords = ref([]);
 const keywordsLoaded = ref(false);
+// 关键词检测定时器
+const keywordCheckInterval = ref(null);
+// 检测间隔（毫秒），可配置
+const CHECK_INTERVAL = 3000; // 3秒
 
 // 格式化日期函数
 const formatDate = (dateString, includeTime = false) => {
@@ -134,32 +138,82 @@ const extractNewsKeywords = async () => {
     const data = await response.json();
     extractedKeywords.value = data.keywords;
     keywordsLoaded.value = true;
+    // 关键词加载完成，停止检测
+    stopKeywordCheck();
   } catch (error) {
     console.error('Error extracting keywords:', error);
+    // 出错时也标记为已加载，避免一直显示加载状态
+    keywordsLoaded.value = true;
+    // 关键词加载完成（出错），停止检测
+    stopKeywordCheck();
   }
 };
 
+// 检查关键词是否已加载完成
+const checkKeywordsLoaded = () => {
+  // 检查关键词是否已加载完成
+  if (keywordsLoaded.value) {
+    // 关键词已加载完成，停止检测
+    stopKeywordCheck();
+    console.log('关键词已生成完成，刷新页面...');
+    // 使用location.reload()刷新页面，确保所有数据都已更新
+    // 为了避免页面闪烁，我们可以使用window.location.reload()，但会导致页面刷新
+    // 或者，我们可以考虑使用更平滑的刷新方式，比如重新获取新闻数据
+    // 这里我们选择重新获取新闻数据，这样可以避免页面闪烁
+    fetchNewsDetail();
+  }
+};
+
+// 开始关键词检测
+const startKeywordCheck = () => {
+  // 先停止现有的检测
+  stopKeywordCheck();
+  // 启动新的检测定时器
+  keywordCheckInterval.value = setInterval(checkKeywordsLoaded, CHECK_INTERVAL);
+  console.log(`关键词检测已启动，每隔${CHECK_INTERVAL/1000}秒检查一次`);
+};
+
+// 停止关键词检测
+const stopKeywordCheck = () => {
+  if (keywordCheckInterval.value) {
+    clearInterval(keywordCheckInterval.value);
+    keywordCheckInterval.value = null;
+    console.log('关键词检测已停止');
+  }
+};
 // 获取新闻详情
 const fetchNewsDetail = async () => {
   // 假设从路由获取id，这里使用默认id=1
   const id = 1;
   isLoading.value = true;
   error.value = null;
+  
+  // 重置关键词状态
+  extractedKeywords.value = [];
+  keywordsLoaded.value = false;
 
   try {
     // 调用后端API获取新闻详情
     const response = await fetch(`http://localhost:3002/api/news/${id}`);
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw new Error('Failed to fetch news detail');
     }
+    
     const data = await response.json();
     currentNews.value = data;
     
-    // 第一阶段：内容已加载，第二阶段：异步提取关键词
+    // 提取关键词
     extractNewsKeywords();
-  } catch (err) {
-    error.value = err.message;
-    console.error('Failed to fetch news detail:', err);
+    
+    // 启动关键词检测
+    startKeywordCheck();
+  } catch (error) {
+    error.value = error.message;
+    console.error('Error fetching news detail:', error);
+    // 出错时也标记关键词为已加载，避免一直显示加载状态
+    keywordsLoaded.value = true;
+    // 停止检测
+    stopKeywordCheck();
   } finally {
     isLoading.value = false;
   }
@@ -191,8 +245,12 @@ const summarizeNews = async () => {
 };
 
 onMounted(() => {
-  // 组件挂载时获取新闻详情
   fetchNewsDetail();
+});
+
+// 组件销毁时停止检测
+onUnmounted(() => {
+  stopKeywordCheck();
 });
 </script>
 

@@ -135,13 +135,34 @@ async function saveNewsToFile(newsList, keyword, pageNum = 1) {
             console.log('创建了public目录');
         }
         
+        // 获取当天日期，格式为YYYY-MM-DD
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        const dateFolder = `${year}-${month}-${day}`;
+        
+        // 创建当天日期的子文件夹
+        const todayDataDir = path.join(dataDir, dateFolder);
+        
+        if (!fs.existsSync(todayDataDir)) {
+            fs.mkdirSync(todayDataDir, { recursive: true });
+        }
+        
         // 为每条新闻提取关键词，替换分类字段
         const newsWithKeywords = [];
         for (const news of newsList) {
             // 使用摘要或标题作为关键词提取的输入
             const summary = news.summary || news.title;
             // 调用关键词提取API
-            const keywords = await callExtractKeywordsAPI(summary);
+            let keywords = [];
+            try {
+                keywords = await callExtractKeywordsAPI(summary);
+            } catch (error) {
+                console.error(`提取新闻ID ${news.id} 的关键词时出错:`, error.message);
+                // 提取关键词失败时，使用搜索关键词作为默认值
+                keywords = [keyword];
+            }
             
             // 创建新的新闻对象，使用关键词替换分类
             const updatedNews = {
@@ -154,16 +175,38 @@ async function saveNewsToFile(newsList, keyword, pageNum = 1) {
         
         // 生成文件名
         const filename = `${keyword}_news.json`;
-        const filePath = path.join(dataDir, filename);
+        const filePath = path.join(todayDataDir, filename);
         
         let allNews = [];
-        let publicAllNews = [];
+        let shouldReset = false;
         
-        // 如果是第1页，直接保存；如果是后续页，先读取现有文件再追加
-        if (pageNum === 1) {
+        // 检查文件是否存在，以及其中的检索词是否与当前检索词相同
+        if (fs.existsSync(filePath)) {
+            try {
+                const existingData = fs.readFileSync(filePath, 'utf8');
+                const existingNews = JSON.parse(existingData);
+                
+                // 检查是否有现有数据，以及现有数据的检索词是否与当前检索词相同
+                if (existingNews.length > 0) {
+                    const existingKeyword = existingNews[0].keyword;
+                    // 如果检索词不同，标记为需要重置
+                    if (existingKeyword !== keyword) {
+                        console.log(`检测到检索词变化：从 "${existingKeyword}" 变为 "${keyword}"，将清空现有数据`);
+                        shouldReset = true;
+                    }
+                }
+            } catch (error) {
+                console.error('读取现有文件时出错:', error.message);
+                // 读取出错时，重置文件
+                shouldReset = true;
+            }
+        }
+        
+        // 如果是第1页或者检测到检索词变化，直接保存新数据
+        if (pageNum === 1 || shouldReset) {
             allNews = newsWithKeywords;
         } else {
-            // 读取data目录中已有的新闻数据
+            // 读取当天日期子文件夹中已有的新闻数据
             if (fs.existsSync(filePath)) {
                 const existingData = fs.readFileSync(filePath, 'utf8');
                 allNews = JSON.parse(existingData);
@@ -177,36 +220,23 @@ async function saveNewsToFile(newsList, keyword, pageNum = 1) {
             });
         }
         
-        // 保存到data目录（保留原始数据）
+        // 保存到当天日期的子文件夹中（保留原始数据）
         fs.writeFileSync(filePath, JSON.stringify(allNews, null, 2), 'utf8');
         console.log(`\n新闻数据已保存到: ${filePath}`);
         console.log(`共保存 ${allNews.length} 条新闻`);
         
-        // 处理public目录的文件
-        const publicFilePath = path.join(publicDir, 'crawled_news.json');
-        if (fs.existsSync(publicFilePath)) {
-            const existingPublicData = fs.readFileSync(publicFilePath, 'utf8');
-            publicAllNews = JSON.parse(existingPublicData);
-        }
-        
-        // 如果是第1页，直接替换；如果是后续页，追加新新闻
-        if (pageNum === 1) {
-            publicAllNews = newsWithKeywords;
-        } else {
-            newsWithKeywords.forEach(news => {
-                // 确保ID唯一
-                news.id = publicAllNews.length + 1;
-                publicAllNews.push(news);
-            });
-        }
-        
         // 保存到public目录，供前端直接使用
-        fs.writeFileSync(publicFilePath, JSON.stringify(publicAllNews, null, 2), 'utf8');
+        // 每次搜索都直接替换public/crawled_news.json文件的内容，确保文件内容与当前搜索词匹配
+        const publicFilePath = path.join(publicDir, 'crawled_news.json');
+        
+        // 保存所有已爬取的新闻到public目录，而不是只保存当前页
+        fs.writeFileSync(publicFilePath, JSON.stringify(allNews, null, 2), 'utf8');
         console.log(`新闻数据也已保存到: ${publicFilePath} (供前端使用)`);
-        console.log(`public目录中共保存 ${publicAllNews.length} 条新闻`);
+        console.log(`public目录中共保存 ${allNews.length} 条新闻`);
         
     } catch (error) {
         console.error('保存文件时出现错误:', error.message);
+        console.error('错误堆栈:', error.stack);
     }
 }
 
